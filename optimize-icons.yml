@@ -1,0 +1,38 @@
+name: Resize and Optimize PNG Icons
+
+on:
+  workflow_dispatch: # Кнопка ручного запуска для уже загруженных иконок
+  push:
+    branches: [ main ]
+    paths:
+      - '**.png' # Автоматический запуск при добавлении новых PNG
+
+permissions:
+  contents: write
+
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install ImageMagick and OptiPNG
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick optipng
+
+      - name: Resize >128px and optimize PNGs
+        run: |
+          find . -path ./.git -prune -o -type f -iname "*.png" -print0 | while IFS= read -r -d '' file; do
+            # Уменьшает только картинки, у которых ширина или высота больше 128px (сохраняя пропорции и альфа-канал)
+            convert "$file" -resize "128x128>" "$file"
+            optipng -o2 -strip all -quiet "$file"
+          done
+
+      - name: Commit and push optimized icons
+        run: |
+          git config --local user.email "github-actions[bot]@https://github.com"
+          git config --local user.name "github-actions[bot]"
+          git add -A
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto-optimize icons to 128x128" && git push)
